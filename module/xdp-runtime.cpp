@@ -22,11 +22,22 @@ long bpftime_xdp_load_bytes_runtime(struct xdp_md_userspace *xdp_md, __u32 offse
 #include "xdp-runtime.h"
 
 using namespace bpftime;
+#if 0
 using namespace std;
 
 static int selected_handler_id = -1;
 
 static bpftime_prog *entry_prog = nullptr;
+#endif
+using namespace std;
+
+static int selected_handler_id = -1;
+
+// 最初に入る XDP プログラム（互換のため残す）
+static bpftime_prog *entry_prog = nullptr;
+
+// userspace 上でチェイン実行する XDP プログラム群
+static std::vector<bpftime_prog *> xdp_prog_chain;
 
 bpftime::bpftime_helper_info csum_diff = { .index = 28,
 					   .name = "bpftime_csum_diff",
@@ -108,6 +119,85 @@ int read_file(const std::string &file, std::vector<uint8_t> &data)
 
 static int load_ebpf_programs()
 {
+    const handler_manager *manager =
+        shm_holder.global_shared_memory.get_manager();
+    size_t handler_size = manager->size();
+
+    bool using_aot;
+    std::vector<uint8_t> aot_buf;
+    if (get_aot_object(aot_buf) == 0) {
+        using_aot = true;
+    } else {
+        using_aot = false;
+    }
+
+    for (size_t i = 0; i < handler_size; i++) {
+        if (!std::holds_alternative<bpf_prog_handler>(manager->get_handler(i)))
+            continue;
+
+        const auto &prog =
+            std::get<bpf_prog_handler>(manager->get_handler(i));
+
+        auto new_prog = new bpftime_prog(prog.insns.data(),
+                                         prog.insns.size(),
+                                         prog.name.c_str());
+        printf("find eBPF program %s   %d\n",
+               prog.name.c_str(), (int)prog.insns.size());
+
+        bpftime_helper_group::get_kernel_utils_helper_group()
+            .add_helper_group_to_prog(new_prog);
+        bpftime_helper_group::get_shm_maps_helper_group()
+            .add_helper_group_to_prog(new_prog);
+
+        new_prog->bpftime_prog_register_raw_helper(csum_diff);
+        new_prog->bpftime_prog_register_raw_helper(xdp_adjust_tail);
+        new_prog->bpftime_prog_register_raw_helper(bpf_redirect_map);
+        // 必要なら head/load_bytes も有効化
+        // new_prog->bpftime_prog_register_raw_helper(xdp_adjust_head);
+        // new_prog->bpftime_prog_register_raw_helper(bpf_xdp_load_bytes);
+
+        int res = 0;
+        if (using_aot) {
+            res = new_prog->load_aot_object(aot_buf);
+            if (res < 0) {
+                fprintf(stderr, "Failed to load aot object %s\n",
+                        prog.name.c_str());
+                return -1;
+            }
+            printf("load aot object %s\n", prog.name.c_str());
+        } else {
+            res = new_prog->bpftime_prog_load(if_enable_jit());
+            if (res < 0) {
+                fprintf(stderr, "Failed to load eBPF program %s\n",
+                        prog.name.c_str());
+                return -1;
+            }
+        }
+
+        printf("load eBPF program %s\n", prog.name.c_str());
+
+        // エントリプログラムを決める（互換性のため既存条件を踏襲）
+        // if (!entry_prog &&
+        //     (prog.name == "xdp_pass" || prog.name == "balancer_ingres")) {
+        if (prog.name == "xdp_pass" || prog.name == "balancer_ingres") {
+          entry_prog = new_prog;
+          printf("set entry program %s\n", prog.name.c_str());
+          // チェインの先頭に挿入
+          xdp_prog_chain.insert(xdp_prog_chain.begin(), new_prog);
+
+        } else {
+          printf("set entry program %s\n", prog.name.c_str());
+          // その他はチェインの後ろに積む
+          xdp_prog_chain.push_back(new_prog);
+        }
+    }
+
+    // 何も見つからなかった場合でも 0 を返す（エラーは既に上で処理済み）
+    return 0;
+}
+#if 0
+static int load_ebpf_programs()
+{
 	const handler_manager *manager =
 		shm_holder.global_shared_memory.get_manager();
 	size_t handler_size = manager->size();
@@ -119,68 +209,68 @@ static int load_ebpf_programs()
 	} else {
 		using_aot = false;
 	}
-	// TODO: fix load programs
-	for (size_t i = 0; i < manager->size(); i++) {
-		if (std::holds_alternative<bpf_prog_handler>(
-			    manager->get_handler(i))) {
-			const auto &prog = std::get<bpf_prog_handler>(
-				manager->get_handler(i));
-			// temp work around: we need to create new attach points
-			// in the runtime
-			// TODO: fix this hard code name
-			auto new_prog = new bpftime_prog(prog.insns.data(),
-							 prog.insns.size(),
-							 prog.name.c_str());
-			printf("find eBPF program %s   %d\n", prog.name.c_str(),
-			       prog.insns.size());
-			bpftime_helper_group::get_kernel_utils_helper_group()
-				.add_helper_group_to_prog(new_prog);
-			bpftime_helper_group::get_shm_maps_helper_group()
-				.add_helper_group_to_prog(new_prog);
-			new_prog->bpftime_prog_register_raw_helper(csum_diff);
-			new_prog->bpftime_prog_register_raw_helper(
-				xdp_adjust_tail);
-			new_prog->bpftime_prog_register_raw_helper(
-				bpf_redirect_map);
-			// new_prog->bpftime_prog_register_raw_helper(
-			// 	xdp_adjust_head);
-			// new_prog->bpftime_prog_register_raw_helper(
-			// 	bpf_xdp_load_bytes);
-			if (using_aot) {
-				// load aot object from share memory
-				int res = new_prog->load_aot_object(aot_buf);
-				if (res < 0) {
-					fprintf(stderr,
-						"Failed to load aot object %s\n",
-						prog.name.c_str());
-					return -1;
-				}
-				printf("load aot object %s\n",
-				       prog.name.c_str());
+  // TODO: fix load programs
+  for (size_t i = 0; i < manager->size(); i++) {
+    if (std::holds_alternative<bpf_prog_handler>(
+          manager->get_handler(i))) {
+      const auto &prog = std::get<bpf_prog_handler>(
+          manager->get_handler(i));
+      // temp work around: we need to create new attach points
+      // in the runtime
+      // TODO: fix this hard code name
+      auto new_prog = new bpftime_prog(prog.insns.data(),
+          prog.insns.size(),
+          prog.name.c_str());
+      printf("find eBPF program %s   %d\n", prog.name.c_str(),
+          prog.insns.size());
+      bpftime_helper_group::get_kernel_utils_helper_group()
+        .add_helper_group_to_prog(new_prog);
+      bpftime_helper_group::get_shm_maps_helper_group()
+        .add_helper_group_to_prog(new_prog);
+      new_prog->bpftime_prog_register_raw_helper(csum_diff);
+      new_prog->bpftime_prog_register_raw_helper(
+          xdp_adjust_tail);
+      new_prog->bpftime_prog_register_raw_helper(
+          bpf_redirect_map);
+      // new_prog->bpftime_prog_register_raw_helper(
+      // 	xdp_adjust_head);
+      // new_prog->bpftime_prog_register_raw_helper(
+      // 	bpf_xdp_load_bytes);
+      if (using_aot) {
+        // load aot object from share memory
+        int res = new_prog->load_aot_object(aot_buf);
+        if (res < 0) {
+          fprintf(stderr,
+              "Failed to load aot object %s\n",
+              prog.name.c_str());
+          return -1;
+        }
+        printf("load aot object %s\n",
+            prog.name.c_str());
 
-			} else {
-				int res = new_prog->bpftime_prog_load(
-					if_enable_jit());
-				if (res < 0) {
-					fprintf(stderr,
-						"Failed to load eBPF program %s\n",
-						prog.name.c_str());
-					return -1;
-				}
-			}
+      } else {
+        int res = new_prog->bpftime_prog_load(
+            if_enable_jit());
+        if (res < 0) {
+          fprintf(stderr,
+              "Failed to load eBPF program %s\n",
+              prog.name.c_str());
+          return -1;
+        }
+      }
 
-			printf("load eBPF program %s\n", prog.name.c_str());
-			if (prog.name == "xdp_pass" || prog.name == "balancer_ingres") {
-				entry_prog = new_prog;
-				printf("set entry program %s\n",
-				       prog.name.c_str());
-			}
-			return 0;
-		}
-	}
+      printf("load eBPF program %s\n", prog.name.c_str());
+      if (prog.name == "xdp_pass" || prog.name == "balancer_ingres") {
+        entry_prog = new_prog;
+        printf("set entry program %s\n",
+            prog.name.c_str());
+      }
+      return 0;
+    }
+  }
 	return 0;
 }
-
+#endif
 extern bpftime::bpftime_map_ops dev_map_ops;
 extern bpftime::bpftime_map_ops lpm_map_ops;
 extern bpftime::bpftime_map_ops lru_hash_map_ops;
@@ -205,7 +295,41 @@ extern "C" int ebpf_module_init()
 	register_maps();
 	return -1;
 }
+extern "C" int ebpf_module_run_at_handler(void *mem, uint64_t mem_size,
+                                          uint64_t *ret)
+{
+  // printf("chain length=%ld", xdp_prog_chain.size());
+  if (xdp_prog_chain.empty()) {
+    fprintf(stderr, "No XDP prog found\n");
+    return 0;
+  }
 
+  uint64_t action = XDP_PASS;   // linux/bpf.h の定義を利用
+  int rc = 0;
+
+  for (auto *prog : xdp_prog_chain) {
+    rc = prog->bpftime_prog_exec(mem, mem_size, &action);
+    // printf("rc=%d, act=%d\n", rc, action);
+    if (rc < 0) {
+      // 実行失敗時はそのまま終了
+      fprintf(stderr, "bpftime_prog_exec failed (rc=%d)\n", rc);
+      break;
+    }
+
+    // tail call 的な挙動:
+    //  - XDP_PASS の間は次のプログラムへ
+    //  - それ以外（DROP, TX, REDIRECT, ABORT 等）になったら即終了
+    if (action != XDP_PASS) {
+      break;
+    }
+  }
+
+  if (ret)
+    *ret = action;
+
+  return rc;
+}
+#if 0
 extern "C" int ebpf_module_run_at_handler(void *mem, uint64_t mem_size,
 					  uint64_t *ret)
 {
@@ -215,6 +339,7 @@ extern "C" int ebpf_module_run_at_handler(void *mem, uint64_t mem_size,
 	}
 	return entry_prog->bpftime_prog_exec(mem, mem_size, ret);
 }
+#endif
 
 int run_xdp_and_measure(bpftime_prog &prog, std::vector<uint8_t> &data_in,
 			int repeat_N)
@@ -244,7 +369,6 @@ int run_xdp_and_measure(bpftime_prog &prog, std::vector<uint8_t> &data_in,
 	cout << "Return value: " << return_val << endl;
 	return 0;
 }
-
 int bpftime_run_xdp_program(int id, const std::string &data_in_file,
 			    int repeat_N, const std::string &run_type)
 {
