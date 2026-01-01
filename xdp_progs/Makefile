@@ -22,7 +22,7 @@ INCLUDES := -I$(OUTPUT) -I../bpftime/third_party/libbpf/include/uapi -I$(dir $(V
 CFLAGS := -g -Wall
 ALL_LDFLAGS := $(LDFLAGS) $(EXTRA_LDFLAGS)
 
-APPS = xdp_firewall xdp-tcpclassify xdp-maps xdping_no_check xdp_lb xdp_csum xdp_pass xdp_csum_only xdp_fw xdp_map_access xdp_tx_iptunnel xdping xdp_tx xdp_drop xdp_adjust_tail xdp_hash_sum
+APPS = xdp_firewall xdp-tcpclassify xdp-maps xdping_no_check xdp_lb xdp_csum xdp_pass xdp_csum_only xdp_fw xdp_map_access xdp_tx_iptunnel xdping xdp_tx xdp_drop xdp_adjust_tail xdp_hash_sum xdp-flow-ids xdp-mlp-ids xdp-dt-ids xdp-rf-ids
 
 CARGO ?= $(shell which cargo)
 ifeq ($(strip $(CARGO)),)

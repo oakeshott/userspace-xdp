@@ -51,7 +51,6 @@ static inline int rf_classifier(int64_t *x) {
   int current_node;
   int accumulator[OUTPUT_DIM] = {0};
 
-#pragma clang loop unroll(full)
   for (int j = 0; j < N_ESTIMATORS; j++) {
     current_node = 0;
     int m = j*M + current_node;

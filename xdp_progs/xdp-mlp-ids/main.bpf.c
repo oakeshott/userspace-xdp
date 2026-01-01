@@ -19,18 +19,18 @@
 
 #define ETH_P_IP 0x0800
 #define MAX_DEVMAP_ENTRIES 256
-#define MAX_PACKET_REACORD 10000
+#define MAX_PACKET_REACORD 40000
 
 char LICENSE[] SEC("license") = "GPL";
 
 
-struct {
-  __uint(type, BPF_MAP_TYPE_PROG_ARRAY);
-  __uint(max_entries, 32);
-  __type(key, u32);
-  __type(value, int);
-	/* __uint(pinning, LIBBPF_PIN_BY_NAME); // <- pin */
-} prog_array SEC(".maps");
+/* struct { */
+/*   __uint(type, BPF_MAP_TYPE_PROG_ARRAY); */
+/*   __uint(max_entries, 32); */
+/*   __type(key, u32); */
+/*   __type(value, int); */
+/* 	#<{(| __uint(pinning, LIBBPF_PIN_BY_NAME); // <- pin |)}># */
+/* } prog_array SEC(".maps"); */
 
 struct flow_t {
   __be32 saddr;
@@ -82,9 +82,9 @@ struct flow_stats_t {
 };
 
 
-
 struct {
-  __uint(type, BPF_MAP_TYPE_LRU_HASH);
+  __uint(type, BPF_MAP_TYPE_HASH);
+  /* __uint(type, BPF_MAP_TYPE_LRU_HASH); */
   __uint(max_entries, MAX_PACKET_REACORD);
   __type(key, struct flow_t);
   __type(value, struct flow_stats_t);
@@ -627,7 +627,6 @@ int xdp_preprocessing(struct xdp_md *ctx) {
   /* bpf_tail_call(ctx, &prog_array, 1); */
 
   return XDP_PASS;
-  /* return XDP_DROP; */
 }
 
 SEC("xdp")
@@ -738,6 +737,7 @@ int xdp_layer_operation3(struct xdp_md *ctx)
   /* stats->rx_npkts++; */
   /* do_l2fwd_devmap(ctx); */
   /* bpf_ringbuf_output(&ringbuf, &e, sizeof(e), 0); */
+  return ret;
   return XDP_PASS;
 }
 

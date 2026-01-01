@@ -31,7 +31,7 @@ struct Net {
 };
 
 struct {
-	__uint(type, BPF_MAP_TYPE_ARRAY);
+	__uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
 	__type(key, int32_t);
 	__type(value, struct Net);
 	__uint(max_entries, 2);
@@ -39,7 +39,7 @@ struct {
 } mlp_params_map SEC(".maps");
 
 struct {
-  __uint(type, BPF_MAP_TYPE_ARRAY);
+  __uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
   __type(key, int32_t);
   __type(value, int32_t);
   __uint(max_entries, 1);

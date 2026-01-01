@@ -1,7 +1,7 @@
 ; ModuleID = 'xdp_firewall.bpf.c'
 source_filename = "xdp_firewall.bpf.c"
 target datalayout = "e-m:e-p270:32:32-p271:32:32-p272:64:64-i64:64-f80:128-n8:16:32:64-S128"
-target triple = "x86_64-pc-linux-gnu"
+target triple = "x86_64-unknown-linux-gnu"
 
 %struct.anon = type { [5 x i32]*, %struct.flow_key*, i64*, [32768 x i32]*, [1 x i32]* }
 %struct.flow_key = type { %union.anon, i32, [4 x i8] }
@@ -29,7 +29,7 @@ target triple = "x86_64-pc-linux-gnu"
 @vrrp_vrid_filter_id = internal constant i64 21474836480, align 8
 
 ; Function Attrs: noinline nounwind optnone uwtable
-define dso_local i32 @bpf_main(i8* noundef %0) #0 {
+define dso_local i32 @bpf_main(i8* %0) #0 {
   %2 = alloca i8*, align 8
   %3 = alloca %struct.xdp_md*, align 8
   store i8* %0, i8** %2, align 8
@@ -37,12 +37,12 @@ define dso_local i32 @bpf_main(i8* noundef %0) #0 {
   %5 = bitcast i8* %4 to %struct.xdp_md*
   store %struct.xdp_md* %5, %struct.xdp_md** %3, align 8
   %6 = load %struct.xdp_md*, %struct.xdp_md** %3, align 8
-  %7 = call i32 @xdp_pass(%struct.xdp_md* noundef %6)
+  %7 = call i32 @xdp_pass(%struct.xdp_md* %6)
   ret i32 %7
 }
 
 ; Function Attrs: noinline nounwind optnone uwtable
-define dso_local i32 @xdp_pass(%struct.xdp_md* noundef %0) #0 {
+define dso_local i32 @xdp_pass(%struct.xdp_md* %0) #0 {
   %2 = alloca i64*, align 8
   %3 = alloca i8*, align 8
   %4 = alloca i32, align 4
@@ -466,7 +466,7 @@ define dso_local i32 @xdp_pass(%struct.xdp_md* noundef %0) #0 {
   %301 = load i64*, i64** %9, align 8
   %302 = load i64, i64* %301, align 8
   %303 = load i8*, i8** %10, align 8
-  %304 = call i8* (i64, i8*, ...) bitcast (i8* (...)* @_bpf_helper_ext_0001 to i8* (i64, i8*, ...)*)(i64 noundef %302, i8* noundef %303) #6
+  %304 = call i8* (i64, i8*, ...) bitcast (i8* (...)* @_bpf_helper_ext_0001 to i8* (i64, i8*, ...)*)(i64 %302, i8* %303) #6
   %305 = bitcast i8* %304 to i64*
   store i64* %305, i64** %21, align 8
   %306 = load i64*, i64** %21, align 8
@@ -485,7 +485,7 @@ define dso_local i32 @xdp_pass(%struct.xdp_md* noundef %0) #0 {
   %315 = bitcast [24 x i8]* %22 to i8*
   call void @llvm.memcpy.p0i8.p0i8.i64(i8* align 16 %315, i8* align 16 getelementptr inbounds ([24 x i8], [24 x i8]* @__const.layer3_filter.____fmt, i32 0, i32 0), i64 24, i1 false) #6
   %316 = getelementptr inbounds [24 x i8], [24 x i8]* %22, i64 0, i64 0
-  %317 = call i32 (i8*, i64, ...) bitcast (i32 (...)* @_bpf_helper_ext_0006 to i32 (i8*, i64, ...)*)(i8* noundef %316, i64 noundef 24) #6
+  %317 = call i32 (i8*, i64, ...) bitcast (i32 (...)* @_bpf_helper_ext_0006 to i32 (i8*, i64, ...)*)(i8* %316, i64 24) #6
   store i32 %317, i32* %23, align 4
   %318 = load i32, i32* %23, align 4
   store i32 1, i32* %11, align 4
@@ -524,7 +524,7 @@ define dso_local i32 @xdp_pass(%struct.xdp_md* noundef %0) #0 {
   %335 = load i64*, i64** %2, align 8
   %336 = load i64, i64* %335, align 8
   %337 = load i8*, i8** %3, align 8
-  %338 = call i8* (i64, i8*, ...) bitcast (i8* (...)* @_bpf_helper_ext_0001 to i8* (i64, i8*, ...)*)(i64 noundef %336, i8* noundef %337) #6
+  %338 = call i8* (i64, i8*, ...) bitcast (i8* (...)* @_bpf_helper_ext_0001 to i8* (i64, i8*, ...)*)(i64 %336, i8* %337) #6
   %339 = bitcast i8* %338 to %struct.vrrp_filter*
   store %struct.vrrp_filter* %339, %struct.vrrp_filter** %7, align 8
   %340 = load %struct.vrrp_filter*, %struct.vrrp_filter** %7, align 8
@@ -574,7 +574,7 @@ define dso_local i32 @xdp_pass(%struct.xdp_md* noundef %0) #0 {
   store i32 1, i32* %4, align 4
   br label %370
 
-370:                                              ; preds = %342, %358, %359
+370:                                              ; preds = %359, %358, %342
   %371 = load i32, i32* %4, align 4
   store i32 %371, i32* %11, align 4
   br label %373
@@ -592,7 +592,7 @@ define dso_local i32 @xdp_pass(%struct.xdp_md* noundef %0) #0 {
 
 377:                                              ; preds = %373
   %378 = load i8*, i8** %34, align 8
-  call void @swap_src_dst_mac(i8* noundef %378)
+  call void @swap_src_dst_mac(i8* %378)
   store i32 3, i32* %31, align 4
   br label %381
 
@@ -606,11 +606,11 @@ define dso_local i32 @xdp_pass(%struct.xdp_md* noundef %0) #0 {
   ret i32 %382
 }
 
-; Function Attrs: argmemonly nofree nounwind willreturn writeonly
+; Function Attrs: argmemonly nofree nosync nounwind willreturn writeonly
 declare void @llvm.memset.p0i8.i64(i8* nocapture writeonly, i8, i64, i1 immarg) #1
 
 ; Function Attrs: noinline nounwind optnone uwtable
-define internal void @swap_src_dst_mac(i8* noundef %0) #0 {
+define internal void @swap_src_dst_mac(i8* %0) #0 {
   %2 = alloca i8*, align 8
   %3 = alloca i16*, align 8
   %4 = alloca [3 x i16], align 2
@@ -675,27 +675,23 @@ declare i1 @llvm.is.constant.i16(i16) #2
 ; Function Attrs: nofree nosync nounwind readnone speculatable willreturn
 declare i16 @llvm.bswap.i16(i16) #3
 
-; Function Attrs: argmemonly nofree nounwind willreturn
+; Function Attrs: argmemonly nofree nosync nounwind willreturn
 declare void @llvm.memcpy.p0i8.p0i8.i64(i8* noalias nocapture writeonly, i8* noalias nocapture readonly, i64, i1 immarg) #4
 
-declare i32 @_bpf_helper_ext_0006(...) #5
+declare dso_local i32 @_bpf_helper_ext_0006(...) #5
 
-declare i8* @_bpf_helper_ext_0001(...) #5
+declare dso_local i8* @_bpf_helper_ext_0001(...) #5
 
-attributes #0 = { noinline nounwind optnone uwtable "frame-pointer"="all" "min-legal-vector-width"="0" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" }
-attributes #1 = { argmemonly nofree nounwind willreturn writeonly }
+attributes #0 = { noinline nounwind optnone uwtable "disable-tail-calls"="false" "frame-pointer"="all" "less-precise-fpmad"="false" "min-legal-vector-width"="0" "no-infs-fp-math"="false" "no-jump-tables"="false" "no-nans-fp-math"="false" "no-signed-zeros-fp-math"="false" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" "unsafe-fp-math"="false" "use-soft-float"="false" }
+attributes #1 = { argmemonly nofree nosync nounwind willreturn writeonly }
 attributes #2 = { convergent nofree nosync nounwind readnone willreturn }
 attributes #3 = { nofree nosync nounwind readnone speculatable willreturn }
-attributes #4 = { argmemonly nofree nounwind willreturn }
-attributes #5 = { "frame-pointer"="all" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" }
+attributes #4 = { argmemonly nofree nosync nounwind willreturn }
+attributes #5 = { "disable-tail-calls"="false" "frame-pointer"="all" "less-precise-fpmad"="false" "no-infs-fp-math"="false" "no-nans-fp-math"="false" "no-signed-zeros-fp-math"="false" "no-trapping-math"="true" "stack-protector-buffer-size"="8" "target-cpu"="x86-64" "target-features"="+cx8,+fxsr,+mmx,+sse,+sse2,+x87" "tune-cpu"="generic" "unsafe-fp-math"="false" "use-soft-float"="false" }
 attributes #6 = { nounwind }
 
-!llvm.module.flags = !{!0, !1, !2, !3, !4}
-!llvm.ident = !{!5}
+!llvm.module.flags = !{!0}
+!llvm.ident = !{!1}
 
 !0 = !{i32 1, !"wchar_size", i32 4}
-!1 = !{i32 7, !"PIC Level", i32 2}
-!2 = !{i32 7, !"PIE Level", i32 2}
-!3 = !{i32 7, !"uwtable", i32 1}
-!4 = !{i32 7, !"frame-pointer", i32 2}
-!5 = !{!"Ubuntu clang version 14.0.0-1ubuntu1.1"}
+!1 = !{!"clang version 12.0.1 (https://github.com/llvm/llvm-project.git fed41342a82f5a3a9201819a82bf7a48313e296b)"}

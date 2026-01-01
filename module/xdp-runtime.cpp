@@ -20,6 +20,9 @@ long bpftime_xdp_load_bytes_runtime(struct xdp_md_userspace *xdp_md, __u32 offse
 #include <time.h>
 #include <fstream>
 #include "xdp-runtime.h"
+#include <mutex>
+#include <atomic>
+
 
 using namespace bpftime;
 #if 0
@@ -29,6 +32,7 @@ static int selected_handler_id = -1;
 
 static bpftime_prog *entry_prog = nullptr;
 #endif
+#if 1
 using namespace std;
 
 static int selected_handler_id = -1;
@@ -39,6 +43,13 @@ static bpftime_prog *entry_prog = nullptr;
 // userspace 上でチェイン実行する XDP プログラム群
 static std::vector<bpftime_prog *> xdp_prog_chain;
 
+// ---- thread-safe init/exec guards ----
+static std::once_flag g_bpftime_init_once;
+static std::atomic<bool> g_bpftime_inited{false};
+static std::mutex g_bpftime_exec_mu;
+// ------------------------------------
+
+#endif
 bpftime::bpftime_helper_info csum_diff = { .index = 28,
 					   .name = "bpftime_csum_diff",
 					   .fn = (void *)bpftime_csum_diff_runtime };
@@ -117,6 +128,7 @@ int read_file(const std::string &file, std::vector<uint8_t> &data)
 	return 0;
 }
 
+#if 1
 static int load_ebpf_programs()
 {
     const handler_manager *manager =
@@ -195,6 +207,7 @@ static int load_ebpf_programs()
     // 何も見つからなかった場合でも 0 を返す（エラーは既に上で処理済み）
     return 0;
 }
+#endif
 #if 0
 static int load_ebpf_programs()
 {
@@ -290,14 +303,29 @@ static int register_maps()
 
 extern "C" int ebpf_module_init()
 {
-	bpftime_initialize_global_shm(shm_open_type::SHM_OPEN_ONLY);
-	load_ebpf_programs();
-	register_maps();
-	return -1;
+    std::call_once(g_bpftime_init_once, []() {
+        bpftime_initialize_global_shm(shm_open_type::SHM_OPEN_ONLY);
+        load_ebpf_programs();
+        register_maps();
+        g_bpftime_inited.store(true, std::memory_order_release);
+    });
+
+    return g_bpftime_inited.load(std::memory_order_acquire) ? 0 : -1;
 }
+#if 1
 extern "C" int ebpf_module_run_at_handler(void *mem, uint64_t mem_size,
                                           uint64_t *ret)
 {
+#if 0
+// If DPDK, disable this condition and sentences.
+  if (!g_bpftime_inited.load(std::memory_order_acquire)) {
+    int rc_init = ebpf_module_init();
+    if (rc_init < 0) return rc_init;
+  }
+#endif
+  // NOTE: bpftime_prog_exec may not be thread-safe; serialize execution to avoid segfault.
+  // std::lock_guard<std::mutex> lk(g_bpftime_exec_mu);
+
   // printf("chain length=%ld", xdp_prog_chain.size());
   if (xdp_prog_chain.empty()) {
     fprintf(stderr, "No XDP prog found\n");
@@ -329,6 +357,7 @@ extern "C" int ebpf_module_run_at_handler(void *mem, uint64_t mem_size,
 
   return rc;
 }
+#endif
 #if 0
 extern "C" int ebpf_module_run_at_handler(void *mem, uint64_t mem_size,
 					  uint64_t *ret)
@@ -423,3 +452,4 @@ int bpftime_run_xdp_program(int id, const std::string &data_in_file,
 	}
 	return 0;
 }
+

@@ -71,33 +71,33 @@ int main(int argc, char *argv[])
     //     fprintf(stderr, "bpf_program__attach_xdp\n");
     //     return 1;
     // }
-    /* int prog_fd = bpf_program__fd(skel->progs.xdp_pass); */
-    /* int xdp_flags = XDP_FLAGS_UPDATE_IF_NOEXIST; */
-    /* if (getenv("SKBMODE")) { */
-    /*   printf("skb mode\n"); */
-    /*   xdp_flags |= XDP_FLAGS_SKB_MODE; */
-    /* } else if (getenv("DRVMODE")) { */
-    /*   printf("DRV mode\n"); */
-    /*   xdp_flags |= XDP_FLAGS_DRV_MODE; */
-    /* } else if (getenv("HWMODE")) { */
-    /*   printf("HWMODE mode\n"); */
-    /*   xdp_flags |= XDP_FLAGS_HW_MODE; */
-    /* } else { */
-    /*   printf("XDP native mode\n"); */
-    /* } */
-    /*  */
-    /* ifindex = if_nametoindex(argv[1]); */
-    /* if (ifindex == 0) */
-    /* { */
-    /*   fprintf(stderr, "Invalid interface\n"); */
-    /*   return 1; */
-    /* } */
-    /* err = bpf_xdp_attach(ifindex, prog_fd, */
-    /*     xdp_flags, */
-    /*     nullptr); */
-    /* if (err) { */
-    /*   printf("attach maybe error\n"); */
-    /* } */
+    int prog_fd = bpf_program__fd(skel->progs.xdp_pass);
+    int xdp_flags = XDP_FLAGS_UPDATE_IF_NOEXIST;
+    if (getenv("SKBMODE")) {
+      printf("skb mode\n");
+      xdp_flags |= XDP_FLAGS_SKB_MODE;
+    } else if (getenv("DRVMODE")) {
+      printf("DRV mode\n");
+      xdp_flags |= XDP_FLAGS_DRV_MODE;
+    } else if (getenv("HWMODE")) {
+      printf("HWMODE mode\n");
+      xdp_flags |= XDP_FLAGS_HW_MODE;
+    } else {
+      printf("XDP native mode\n");
+    }
+
+    ifindex = if_nametoindex(argv[1]);
+    if (ifindex == 0)
+    {
+      fprintf(stderr, "Invalid interface\n");
+      return 1;
+    }
+    err = bpf_xdp_attach(ifindex, prog_fd,
+        xdp_flags,
+        nullptr);
+    if (err) {
+      printf("attach maybe error\n");
+    }
 
     int map_fd;
     map_fd = bpf_object__find_map_fd_by_name(skel->obj, "children_left_map");
