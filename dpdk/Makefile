@@ -1,6 +1,19 @@
 # SPDX-License-Identifier: BSD-3-Clause
 # Copyright(c) 2010-2014 Intel Corporation
 
+LLVM_CONFIG ?= llvm-config-15
+
+LLVM_CXXFLAGS := $(shell $(LLVM_CONFIG) --cxxflags)
+LLVM_LDFLAGS  := $(shell $(LLVM_CONFIG) --ldflags)
+LLVM_SYSLIBS  := $(shell $(LLVM_CONFIG) --system-libs)
+
+# ORC JIT を使うなら最低限これが要ることが多い（環境で増減）
+LLVM_LIBS := $(shell $(LLVM_CONFIG) --libs core orcjit native)
+
+CXXFLAGS += $(LLVM_CXXFLAGS)
+LDFLAGS  += $(LLVM_LDFLAGS)
+LDLIBS   += $(LLVM_LIBS) $(LLVM_SYSLIBS)
+
 # binary name
 APP = l2fwd
 
@@ -23,7 +36,8 @@ shared: build/$(APP)-shared
 static: build/$(APP)-static
 	ln -sf $(APP)-static build/$(APP)
 
-BPFTIME_VM_LIBRARY ?= -lubpf -lbpftime_ubpf_vm
+BPFTIME_VM_LIBRARY ?= -lbpftime_llvm_jit_vm -flto
+# BPFTIME_VM_LIBRARY ?= -lubpf -lbpftime_ubpf_vm
 BATCH_FLAG ?= 
 PC_FILE := $(shell $(PKGCONF) --path libdpdk 2>/dev/null)
 CFLAGS += -O3 $(shell $(PKGCONF) --cflags libdpdk) -I$(ROOTDIR)/module

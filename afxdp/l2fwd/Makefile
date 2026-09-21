@@ -4,7 +4,8 @@ USER_TARGETS   := xdpsock
 BPF_TARGETS    := xdpsock_kern
 ROOTDIR=$(shell git rev-parse --show-toplevel)
 LTO_FLAG ?=  -flto
-BPFTIME_VM_LIBRARY ?= -lubpf -lbpftime_ubpf_vm
+BPFTIME_VM_LIBRARY ?= -lbpftime_llvm_jit_vm -flto
+# BPFTIME_VM_LIBRARY ?= -lubpf -lbpftime_ubpf_vm
 LDLIBS += -lpthread -L$(BPFTIME_LIB_DIR)bpftime/runtime/  \
 			-L$(BPFTIME_LIB_DIR) \
 			-L$(BPFTIME_LIB_DIR)bpftime/vm \

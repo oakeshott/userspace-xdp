@@ -3,22 +3,35 @@
 #include <bpf/bpf_helpers.h>
 #include "xdpsock.h"
 
-/* This XDP program is only needed for multi-buffer and XDP_SHARED_UMEM modes.
- * If you do not use these modes, libbpf can supply an XDP program for you.
- */
-
 struct {
-	__uint(type, BPF_MAP_TYPE_XSKMAP);
-	__uint(max_entries, MAX_SOCKS);
-	__uint(key_size, sizeof(int));
-	__uint(value_size, sizeof(int));
+    __uint(type, BPF_MAP_TYPE_XSKMAP);
+    __uint(max_entries, MAX_SOCKS);
+    __uint(key_size, sizeof(int));
+    __uint(value_size, sizeof(int));
 } xsks_map SEC(".maps");
 
-int num_socks = 0;
-static unsigned int rr;
+struct {
+    __uint(type, BPF_MAP_TYPE_PERCPU_ARRAY);
+    __uint(max_entries, 1);
+    __type(key, __u32);
+    __type(value, struct xdp_cpu_stats);
+} xdp_stats SEC(".maps");
 
-SEC("xdp_sock") int xdp_sock_prog(struct xdp_md *ctx)
+SEC("xdp")
+int xdp_sock_prog(struct xdp_md *ctx)
 {
-	rr = (rr + 1) & (num_socks - 1);
-	return bpf_redirect_map(&xsks_map, rr, XDP_DROP);
+    int qid = (int)ctx->rx_queue_index;
+    /*
+     * Only redirect if userspace has installed an XSK for this queue.
+     * Otherwise, let the kernel networking stack handle the packet.
+     *
+     * This avoids dropping traffic when RSS delivers packets to RX queues
+     * that the userspace app didn't create sockets for.
+     */
+    if (bpf_map_lookup_elem(&xsks_map, &qid))
+        return bpf_redirect_map(&xsks_map, qid, 0);
+    return XDP_PASS;
 }
+
+char _license[] SEC("license") = "GPL";
+
